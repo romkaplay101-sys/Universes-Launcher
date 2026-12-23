@@ -54,13 +54,13 @@ h1{font-size:clamp(62px,16vw,86px);margin:14px 0 18px}.intro p{font-size:18px;ma
 .action{margin:auto}.download{padding:16px 24px;font-size:17px;gap:12px}.more{bottom:14px;font-size:14px}
 ol{display:block;margin:36px 0}li{margin:24px 0}#install{padding:70px 6% 30px;text-align:center}footer{justify-content:center;font-size:14px}dialog{padding:42px 24px}
 }
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){*:not(dialog){animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 
 .hero{overflow:hidden;isolation:isolate}
 .clouds{position:absolute;pointer-events:none;z-index:-1;mask-image:linear-gradient(90deg,transparent 4%,#000 38%,#000 57%,transparent 66%)}
-.clouds>div{position:absolute;top:10%;width:140%;height:20%;background-size:50% 100%;animation:wind 65s linear infinite}
-.clouds>div+div{top:26%;height:17%;animation-duration:46s}
+.clouds>div{position:absolute;top:5%;width:140%;height:18%;opacity:.68;background-size:50% 100%;animation:wind 65s linear infinite}
+.clouds>div+div{top:20%;height:17%;opacity:.54;animation-duration:46s}
 @keyframes wind{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.clouds{display:none}}
 .portrait{position:absolute;z-index:-2;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000 17%)}
@@ -70,8 +70,13 @@ ol{display:block;margin:36px 0}li{margin:24px 0}#install{padding:70px 6% 30px;te
 }
 @media(prefers-reduced-motion:reduce){.portrait,.hero:has(.portrait)::before{display:none}}
 @media(prefers-reduced-motion:no-preference){
-.hero:has(.portrait){background-image:url(sky.jpg)}
+/* The canvas and the landscape must use precisely the same cover geometry.
+   Replacing only background-image loses the position and size of the third layer. */
+.hero:has(.portrait){background:url(sky.jpg) 72% 45%/cover no-repeat}
 .hero:has(.portrait)::before{mask-image:none}
+@media(max-width:740px),(max-aspect-ratio:4/5){
+ .hero:has(.portrait){background:#08152b url(sky.jpg) 88% 55px/auto 65% no-repeat}
+}
 }
 #actors{width:min(94%,820px);padding:30px;max-height:88dvh}
 #actors[open]{display:flex;flex-direction:column}
@@ -115,17 +120,31 @@ nav.tracking:before{opacity:1}
 .more svg{animation:hint 2s ease-in-out infinite}
 dialog{
  background:linear-gradient(145deg,#bed8ff24,transparent 45%,#819ede14),#091931b8;
- -webkit-backdrop-filter:blur(34px) saturate(150%);backdrop-filter:blur(34px) saturate(150%);
+ -webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);
  border-radius:32px;box-shadow:var(--rim),0 30px 90px #000a2059;
- transition:transform 250ms var(--ease),opacity 250ms var(--ease),backdrop-filter 250ms var(--ease);
+ transform-origin:center;
 }
-dialog[open]{animation:none}
-dialog::backdrop{background:#01071966;backdrop-filter:none;transition:opacity 250ms var(--ease)}
-dialog[open].closing{opacity:0;transform:scale(.96);backdrop-filter:blur(8px)}
-dialog.closing::backdrop{opacity:0}
-@starting-style{
- dialog[open]{opacity:0;transform:scale(.96);backdrop-filter:blur(8px)}
- dialog[open]::backdrop{opacity:0}
+@keyframes glass-open{
+ from{opacity:0;transform:translateY(12px) scale(.96)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes glass-close{
+ from{opacity:1;transform:translateY(0) scale(1)}
+ to{opacity:0;transform:translateY(8px) scale(.97)}
+}
+@keyframes glass-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes glass-fade-out{from{opacity:1}to{opacity:0}}
+dialog[open]{animation:glass-open 420ms var(--ease) both}
+dialog::backdrop{background:#01071966;backdrop-filter:none}
+dialog[open]::backdrop{animation:glass-fade-in 320ms ease-out both}
+dialog[open].closing{animation:glass-close 250ms ease-in both;pointer-events:none}
+dialog[open].closing::backdrop{animation:glass-fade-out 250ms ease-in both}
+@media(prefers-reduced-motion:reduce){
+ /* Keep a short, gentle window fade, without translation or zoom. */
+ dialog[open]{animation:glass-fade-in 220ms ease-out both}
+ dialog[open].closing{animation:glass-fade-out 180ms ease-in both}
+ dialog[open]::backdrop{animation:glass-fade-in 220ms ease-out both}
+ dialog[open].closing::backdrop{animation:glass-fade-out 180ms ease-in both}
 }
 dialog button{display:grid;place-items:center;top:14px;right:14px;height:44px;line-height:1;padding:0;background:#ffffff14;border-radius:50%;box-shadow:inset 0 1px 1px #fff4}
 dialog a,#cast li{transition:background-color .2s,transform .2s var(--ease)}
@@ -160,7 +179,7 @@ dialog a,#cast li{transition:background-color .2s,transform .2s var(--ease)}
 @media(max-width:350px){header{left:3%;width:94%}.brand{font-size:18px}.icons a{width:34px}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){dialog,nav,.icons{background:#102542}}
 @media(prefers-reduced-transparency:reduce){dialog,nav,.icons,#install ol li{background:linear-gradient(150deg,#ffffff22,transparent 54%,#a7c7ff1c),#102542ed}}
-@media(prefers-reduced-motion:reduce){*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*::before,*::after{animation:none!important;transition:none!important}}
 
 .action{display:grid;grid-template-columns:auto auto;gap:0 14px}
 .action small{grid-area:2/1}
