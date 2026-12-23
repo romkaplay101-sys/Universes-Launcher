@@ -318,58 +318,58 @@ window.addEventListener('scroll',queueNavigation,{passive:true});
 window.addEventListener('resize',queueNavigation,{passive:true});
 syncNavigation();
 
-// Два слоя облаков с разной скоростью ветра.
-const hero = document.querySelector('.hero');
-const sky = document.createElement('div');
-sky.className = 'clouds';
-sky.setAttribute('aria-hidden','true');
-hero.prepend(sky);
-function cloudLayer(seed, warm) {
- const canvas = document.createElement('canvas');
- canvas.width=1024;
- canvas.height=192;
- const ctx=canvas.getContext('2d');
- const pixels=ctx.createImageData(1024,192);
- const field=new Float32Array(1024*192);
- const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const smooth=t=>t*t*(3-2*t);
- for(let scale=128;scale>=2;scale/=2){
-   const cols=1024/scale;
-   const grid=Float32Array.from({length:cols*(Math.ceil(192/scale)+2)},random);
-   for(let y=0;y<192;y++){
-     const row=Math.floor(y/scale)*cols;
-     const v=smooth(y%scale/scale);
-     for(let x=0;x<1024;x++){
-       const a=row+Math.floor(x/scale), b=row+(a+1)%cols;
-       const u=smooth(x%scale/scale);
-       field[y*1024+x]+=((grid[a]*(1-u)+grid[b]*u)*(1-v)+(grid[a+cols]*(1-u)+grid[b+cols]*u)*v-.5)*Math.pow(scale/128,.65);
-     }
-   }
- }
- for(let i=0;i<field.length;i++){
-   const h=Math.floor(i/1024)/192;
-   const density=Math.min(1,Math.max(0,field[i]*2.1+.36-6*(h-.55)**2));
-   pixels.data.set([warm?255:154,warm?188:183,warm?159:255,Math.round(density*(warm?98:76))],4*i);
- }
- ctx.putImageData(pixels,0,0);
- const layer=document.createElement('div');
- layer.style.backgroundImage='url('+canvas.toDataURL()+')';
- sky.append(layer);
+// The supplied artwork is separated into two independent depth planes.
+// Only transform properties change on pointer movement; the interface stays still.
+const hero=document.querySelector('.hero');
+const scene=hero.querySelector('.hero-scene');
+const backdrop=scene.querySelector('.scene-background');
+const character=scene.querySelector('.scene-character');
+const finePointer=matchMedia('(hover: hover) and (pointer: fine)');
+let sceneReady=false,focusX=0,focusY=0,curX=0,curY=0,frameId=0,lastTime=0;
+const clampUnit=n=>Math.max(-1,Math.min(1,n));
+function drawParallax(time){
+ frameId=0;
+ const dt=lastTime?Math.min(time-lastTime,50):16.7;
+ lastTime=time;
+ const blend=1-Math.exp(-dt/105);
+ curX+=(focusX-curX)*blend;curY+=(focusY-curY)*blend;
+ if(Math.abs(focusX-curX)<.001)curX=focusX;
+ if(Math.abs(focusY-curY)<.001)curY=focusY;
+ backdrop.style.transform='translate3d('+(-curX*7).toFixed(2)+'px,'+(-curY*5).toFixed(2)+'px,0)';
+ character.style.transform='translate3d('+(curX*20).toFixed(2)+'px,'+(curY*13).toFixed(2)+'px,0)';
+ if(curX!==focusX||curY!==focusY)frameId=requestAnimationFrame(drawParallax);
+ else lastTime=0;
 }
-cloudLayer(35,false);
-cloudLayer(914,true);
-function positionClouds(){
- const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:4/5)').matches;
- const w=hero.clientWidth,h=hero.clientHeight;
- const height=mobile?h*.65:Math.max(h,w*941/1672);
- const width=height*1672/941;
- Object.assign(sky.style,{width:width+'px',height:height+'px',left:(w-width)*(mobile?.88:.72)+'px',top:(mobile?55:(h-height)*.45)+'px'});
+function requestParallax(){if(!frameId)frameId=requestAnimationFrame(drawParallax)}
+function resetParallax(){focusX=focusY=0;if(sceneReady&&finePointer.matches&&!reducedMotion.matches)requestParallax();else clearParallax()}
+function clearParallax(){
+ if(frameId)cancelAnimationFrame(frameId);
+ frameId=0;lastTime=0;focusX=focusY=curX=curY=0;
+ backdrop.style.transform='';character.style.transform='';
 }
-new ResizeObserver(positionClouds).observe(hero);
-positionClouds();
+function checkLayers(){
+ if(sceneReady)return;
+ if(backdrop.complete&&backdrop.naturalWidth&&character.complete&&character.naturalWidth){
+  sceneReady=true;scene.classList.add('is-ready');
+ }
+}
+[backdrop,character].forEach(img=>img.addEventListener('load',checkLayers));
+checkLayers();
+hero.addEventListener('pointermove',event=>{
+ if(!sceneReady||!finePointer.matches||reducedMotion.matches||event.pointerType==='touch')return;
+ const rect=hero.getBoundingClientRect();
+ focusX=clampUnit((event.clientX-rect.left)/rect.width*2-1);
+ focusY=clampUnit((event.clientY-rect.top)/rect.height*2-1);
+ requestParallax();
+},{passive:true});
+hero.addEventListener('pointerleave',resetParallax,{passive:true});
+window.addEventListener('blur',resetParallax);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearParallax()});
+finePointer.addEventListener('change',clearParallax);
+reducedMotion.addEventListener('change',clearParallax);
+if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{if(!entry.isIntersecting)clearParallax()}).observe(hero);
 
-
-// Gentle section entrances, preserving the existing independent sky animation.
+// Gentle section entrances, independent from the artwork.
 if('IntersectionObserver' in window && !reducedMotion.matches){
  const reveal=new IntersectionObserver(entries=>{
   for(const item of entries){
