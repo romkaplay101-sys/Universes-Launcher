@@ -1,211 +1,322 @@
-const actors=[
- {
-  "name": "Shinori",
-  "role": "Люмин, Фурина, Далия",
-  "photo": "avatars/Lumine.jpg"
- },
- {
-  "name": "Denis Ocelot",
-  "role": "Невиллет",
-  "photo": "avatars/Oratric_mechanic_denalis_kardenal.jpg"
- },
- {
-  "name": "Зарина Кудашова",
-  "role": "Анастасия",
-  "photo": "avatars/Tsaritsa.jpg"
- },
- {
-  "name": "Allisyao",
-  "role": "Джинн",
-  "photo": "avatars/Jean.jpg"
- },
- {
-  "name": "Dagor",
-  "role": "Кэйа",
-  "photo": "avatars/Keya.jpg"
- },
- {
-  "name": "FoxVol",
-  "role": "Тигнари",
-  "photo": "avatars/Tignari.png"
- },
- {
-  "name": "SantleX",
-  "role": "Иллуга",
-  "photo": "avatars/Illuga.jpg"
- },
- {
-  "name": "Роман Солдатов",
-  "role": "Варка",
-  "photo": "avatars/ZaVarka.jpg"
- },
- {
-  "name": "Markichxl",
-  "role": "Сяо",
-  "photo": "avatars/Syao.jpg"
- },
- {
-  "name": "floppa",
-  "role": "Итто",
-  "photo": "avatars/Itto.jpg"
- },
- {
-  "name": "Полина Горлова",
-  "role": "Кирара",
-  "photo": "avatars/Kirara.jpg"
- },
- {
-  "name": "Софья Фирсал",
-  "role": "Дэхья",
-  "photo": "avatars/Dehya.jpg"
- },
- {
-  "name": "Yuri Winnight",
-  "role": "Сёгун Райдэн (Баал)",
-  "photo": "avatars/Raiden.jpg"
- },
- {
-  "name": "Дрок",
-  "role": "Кавех",
-  "photo": "avatars/Kaveh.jpg"
- },
- {
-  "name": "Xopkevich",
-  "role": "Кадзуха, Аль-Хайтам, Лоэн",
-  "photo": "avatars/Haitam.jpg"
- },
- {
-  "name": "Eliza",
-  "role": "Фишль, Сахароза",
-  "photo": "avatars/Sucrose.jpg"
- },
- {
-  "name": "Boonya",
-  "role": "Итер, Сетос",
-  "photo": "avatars/Aether.jpg"
- },
- {
-  "name": "Екатерина Вдовик",
-  "role": "Арлекино",
-  "photo": "avatars/Arlechino.jpg"
- },
- {
-  "name": "SovaSia",
-  "role": "Беннет",
-  "photo": "avatars/Bennet.jpg"
- },
- {
-  "name": "Lilisa",
-  "role": "Мона",
-  "photo": "avatars/Mona.jpg"
- },
- {
-  "name": "Seidji",
-  "role": "Сайно, Оз (ворон Фишль)",
-  "photo": "avatars/Sayno.jpg"
- },
- {
-  "name": "yumeyumiii",
-  "role": "Гань Юй",
-  "photo": "avatars/17.jpg"
- },
- {
-  "name": "Libertina",
-  "role": "Эмбер",
-  "photo": "avatars/Amber.jpg"
- },
- {
-  "name": "Сакурами Мицука",
-  "role": "Кли, Айно",
-  "photo": "avatars/Aino.jpg"
- },
- {
-  "name": "Кирилл Каллаш",
-  "role": "Дилюк, Флинс",
-  "photo": "avatars/Flins.jpg"
- },
- {
-  "name": "DARNI",
-  "role": "Странник",
-  "photo": ""
- }
-];
+// The official team file is read directly from the team's public GitHub repository.
+const TEAM_URL='https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/team.json';
+const TEAM_CACHE_KEY='universes-team-v2';
 const list=document.querySelector('#cast');
 const search=document.querySelector('#castSearch');
-const normalizeName=s=>s.toLowerCase().replaceAll('ё','е').replace(/[\s-]/g,'');
-for(const actor of actors){
- const row=document.createElement('li');
- const avatar=document.createElement('span');
- avatar.textContent=actor.name[0];
- avatar.setAttribute('aria-hidden','true');
- if(actor.photo){
-  const photo=new Image(56,56);
-  photo.alt='';
-  photo.onload=()=>avatar.replaceChildren(photo);
-  photo.src=actor.photo;
- }
- const label=document.createElement('div');
- const name=document.createElement('strong');
- name.textContent=actor.name;
- label.append(name,actor.role);
- row.append(avatar,label);
- row.dataset.match=normalizeName(actor.name+' '+actor.role);
- list.append(row);
-}
-search.oninput=()=>{
- const query=normalizeName(search.value);
- for(const row of list.children)row.hidden=!row.dataset.match.includes(query);
- document.querySelector('#noCast').hidden=!!list.querySelector('li:not([hidden])');
- list.scrollTop=0;
-};
-document.querySelector('#actors').onclose=()=>{search.value='';search.oninput()};
+const status=document.querySelector('#castStatus');
+const noCast=document.querySelector('#noCast');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const navigation=document.querySelector('nav');
-function highlight(button){
- navigation.style.setProperty('--pos',button.offsetLeft+'px');
- navigation.style.setProperty('--size',button.offsetWidth+'px');
- navigation.classList.add('tracking');
+let loadedCount=0,sourceLabel='';
+function safeUrl(value){
+ if(typeof value!=='string'||!value.trim())return '';
+ try{const u=new URL(value);return u.protocol==='https:'?u.href:''}catch{return ''}
 }
-function clearHighlight(){navigation.classList.remove('tracking')}
-navigation.onpointerleave=clearHighlight;
-navigation.onfocusout=clearHighlight;
-for (const button of navigation.querySelectorAll('button')){
- button.onpointerenter=button.onfocus=()=>highlight(button);
- const panel=document.getElementById(button.dataset.id);
- button.setAttribute('aria-haspopup','dialog');
-  button.setAttribute('aria-controls',panel.id);
- button.onclick=()=>{
-  panel.showModal();
-  clearHighlight();
- };
- function dismiss(){
-  if(!panel.open||panel.classList.contains('closing'))return;
-  panel.classList.add('closing');
-  // CSS keyframes work even without @starting-style / Web Animations API.
-  let timer;
-  function finish(){
-   clearTimeout(timer);
-   panel.removeEventListener('animationend',onEnd);
-   panel.classList.remove('closing');
-   if(panel.open)panel.close();
+function normalizeName(s){return String(s??'').toLowerCase().replaceAll('ё','е').replace(/[\s\-‐–—]/g,'')}
+function validTeam(data){
+ if(!data||!Array.isArray(data.voiceactors)||!data.voiceactors.length)throw new Error('Invalid team.json');
+ const roster=data.voiceactors.filter(row=>row&&typeof row.name==='string'&&row.name.trim());
+ if(!roster.length)throw new Error('Empty roster');
+ return roster;
+}
+function makeLink(href,label){
+ const a=document.createElement('a');a.href=href;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';return a;
+}
+function filterActors(){
+ const query=normalizeName(search.value);let count=0;
+ for(const row of list.children){row.hidden=!row.dataset.match.includes(query);if(!row.hidden)count++}
+ noCast.hidden=!loadedCount||count>0;
+ status.textContent=query?('Найдено: '+count+' из '+loadedCount+' · '+sourceLabel):('Участников: '+loadedCount+' · '+sourceLabel);
+}
+function displayTeam(data,label){
+ const roster=validTeam(data),fragment=document.createDocumentFragment();
+ for(const actor of roster){
+  const row=document.createElement('li');row.className='glass cast-card';
+  row.dataset.match=normalizeName(actor.name+' '+(actor.description||''));
+  const avatar=document.createElement('span');avatar.className='cast-avatar';avatar.textContent=actor.name.trim()[0];avatar.setAttribute('aria-hidden','true');
+  const src=safeUrl(actor.avatar);
+  if(src){
+   const img=document.createElement('img');img.alt='';img.width=56;img.height=56;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+   img.addEventListener('load',()=>{img.style.opacity='1';avatar.replaceChildren(img)},{once:true});
+   img.addEventListener('error',()=>{
+    img.remove();
+    // Use an already hosted portrait when GitHub's image CDN is unreachable.
+    let filename='';try{filename=decodeURIComponent(new URL(src).pathname.split('/').pop())}catch{}
+    if(!/^[a-zA-Z0-9_.-]+\.(?:png|jpe?g|webp)$/i.test(filename))return;
+    const fallback=new Image(56,56);fallback.alt='';fallback.onload=()=>{fallback.style.opacity='1';avatar.replaceChildren(fallback)};fallback.src='avatars/'+encodeURIComponent(filename);
+   },{once:true});
+   avatar.append(img);
+   img.src=src;
   }
-  function onEnd(event){
-   if(event.target===panel && (event.animationName==='glass-close'||event.animationName==='glass-fade-out'))finish();
-  }
-  panel.addEventListener('animationend',onEnd);
-  timer=setTimeout(finish,420);
+  const label=document.createElement('div');label.className='cast-data';
+  const name=document.createElement('strong');name.className='cast-name';name.textContent=actor.name;
+  const desc=document.createElement('div');desc.className='cast-description';desc.textContent=typeof actor.description==='string'?actor.description:'';
+  label.append(name,desc);
+  const links=document.createElement('div');links.className='cast-actions';
+  const profile=safeUrl(actor.link),boosty=safeUrl(actor.boosty);
+  if(profile)links.append(makeLink(profile,'Профиль ↗'));
+  if(boosty)links.append(makeLink(boosty,'Boosty ↗'));
+  if(links.children.length)label.append(links);
+  row.append(avatar,label);fragment.append(row);
  }
- panel.oncancel=e=>{e.preventDefault();dismiss()};
- const closeButton=document.createElement('button');
- closeButton.textContent='×';
- closeButton.setAttribute('aria-label','Закрыть');
- closeButton.onclick=dismiss;
- panel.prepend(closeButton);
- panel.onclick=e=>{
- const r=panel.getBoundingClientRect();
- if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();
- };
+ list.replaceChildren(fragment);loadedCount=roster.length;sourceLabel=label;filterActors();
 }
+search.addEventListener('input',filterActors);
+async function loadTeam(){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch(TEAM_URL,{cache:'no-store',signal:controller.signal});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();validTeam(data);
+  try{localStorage.setItem(TEAM_CACHE_KEY,JSON.stringify(data))}catch{}
+  displayTeam(data,'актуальный список с GitHub');
+ }catch(error){
+  let cached;
+  try{cached=JSON.parse(localStorage.getItem(TEAM_CACHE_KEY)||'null');validTeam(cached)}catch{cached=null}
+  displayTeam(cached||teamSnapshot,'GitHub недоступен, показана сохранённая версия');
+ }finally{clearTimeout(timeout)}
+}
+// The embedded snapshot is the exact official team.json at deployment, not a
+// separate manually maintained roster. GitHub always takes precedence.
+const teamSnapshot=
+{
+  "voiceactors": [
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Sava.jpg",
+      "link": "https://t.me/sav4y4kas",
+      "boosty": "https://boosty.to/savayaka/donate",
+      "name": "Savayaka",
+      "description": "Создатель проекта, главный по рекламе, менеджменту и озвучке."
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Lumine.jpg",
+      "link": "",
+      "boosty": "https://boosty.to/shinoriactor/donate",
+      "name": "Shinori",
+      "description": "Звукорежиссер, озвучка Люмин, Фурины и Далии(8:08...)"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Oratric_mechanic_denalis_kardenal.jpg",
+      "link": "",
+      "boosty": "",
+      "name": "Denis Ocelot",
+      "description": "Главный звукарь, озвучивал Невиллета"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/HyTaoVicineko.jpg",
+      "link": "https://t.me/universesdev",
+      "boosty": "https://boosty.to/nextlife_creepdev",
+      "name": "Vadim",
+      "description": "Разработка логики лаунчера,и дизайна сайта"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/SlimeVicineko.jpg",
+      "link": "https://t.me/universesdev",
+      "boosty": "https://boosty.to/nextlife_creepdev",
+      "name": "Дима",
+      "description": "Разработка UX-дизайна лаунчера, тестировщик лаунчера"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Tsaritsa.jpg",
+      "link": "https://t.me/zarikovoice",
+      "boosty": "",
+      "name": "Зарина Кудашова",
+      "description": "Актриса озвучки Анастасии"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Jean.jpg",
+      "link": "https://t.me/allisyao_0",
+      "boosty": "",
+      "name": "Allisyao",
+      "description": "Актриса озвучки Джинн"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Keya.jpg",
+      "link": "https://vk.ru/vilenko",
+      "boosty": "https://boosty.to/vilenko",
+      "name": "Dagor",
+      "description": "Актёр озвучки Кэйи"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Tignari.png",
+      "link": "https://t.me/FoxVol_Channel",
+      "boosty": "",
+      "name": "FoxVol",
+      "description": "Актёр озвучки Тигнари"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Illuga.jpg",
+      "link": "",
+      "boosty": "",
+      "name": "SantleX",
+      "description": "Актёр озвучки Иллуги"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/ZaVarka.jpg",
+      "link": "https://t.me/AnabiozRS",
+      "boosty": "",
+      "name": "Роман Солдатов",
+      "description": "Актёр озвучки Варки"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Syao.jpg",
+      "link": "https://t.me/markichxl",
+      "boosty": "",
+      "name": "Markichxl",
+      "description": "Актёр озвучки Сяо"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Itto.jpg",
+      "link": "https://t.me/Iuselinuxarchbtw",
+      "boosty": "",
+      "name": "floppa",
+      "description": "Актёр озвучки Итто"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Kirara.jpg",
+      "link": "https://t.me/SoCuteVoice",
+      "boosty": "",
+      "name": "Полина Горлова",
+      "description": "Актриса озвучки Кирары"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Dehya.jpg",
+      "link": "https://t.me/Phyrsal",
+      "boosty": "",
+      "name": "Софья Фирсал",
+      "description": "Актриса озвучки Дэхьи"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Raiden.jpg",
+      "link": "https://t.me/YuriWinnight",
+      "boosty": "https://boosty.to/yuriwinnight",
+      "name": "Yuri Winnight",
+      "description": "Актриса озвучки Сёгун Райдэн (Баал)"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Kaveh.jpg",
+      "link": "https://t.me/derdrok",
+      "boosty": "https://boosty.to/derdrok2",
+      "name": "Дрок",
+      "description": "Актёр озвучки Кавеха"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Haitam.jpg",
+      "link": "https://t.me/Xopkevich",
+      "boosty": "https://boosty.to/xopkevich",
+      "name": "Xopkevich",
+      "description": "Актёр озвучки Кадзухи, Аль Хайтама и Лоэна"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Sucrose.jpg",
+      "link": "https://t.me/ginessj5",
+      "boosty": "https://boosty.to/elizabeth228",
+      "name": "Eliza",
+      "description": "Актриса озвучки Фишль и Сахарозы"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Aether.jpg",
+      "link": "https://t.me/boonyanya",
+      "boosty": "https://boosty.to/boonyava",
+      "name": "Boonya",
+      "description": "Актёр озвучки Итера и Сетоса"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Arlechino.jpg",
+      "link": "https://t.me/logistosuss",
+      "boosty": "https://boosty.to/logistosus",
+      "name": "Екатерина Вдовик",
+      "description": "Актриса озвучки Арлекино"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Bennet.jpg",
+      "link": "https://t.me/SovaSiadub",
+      "boosty": "https://boosty.to/sovasia",
+      "name": "SovaSia",
+      "description": "Актриса озвучки Беннета"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Mona.jpg",
+      "link": "https://t.me/lilisa_gu",
+      "boosty": "https://boosty.to/lilisa",
+      "name": "Lilisa",
+      "description": "Актриса озвучки Моны"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Sayno.jpg",
+      "link": "https://t.me/SeidjiYno",
+      "boosty": "https://boosty.to/shinoriactor/donate",
+      "name": "Seidji",
+      "description": "Актёр озвучки Сайно и ворона Фишль, Оза"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/17.jpg",
+      "link": "https://t.me/enchaart",
+      "boosty": "https://boosty.to/yumeyumiii",
+      "name": "yumeyumiii",
+      "description": "Актриса озвучки Гань Юй"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Amber.jpg",
+      "link": "https://t.me/libertina98",
+      "boosty": "https://boosty.to/libertina98/donate",
+      "name": "Libertina",
+      "description": "Актриса озвучки Эмбер"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Aino.jpg",
+      "link": "https://t.me/SakuramiMitsuka",
+      "boosty": "https://boosty.to/savayaka/donate",
+      "name": "Сакурами Мицука",
+      "description": "Актриса озвучки Кли и Айно"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Flins.jpg",
+      "link": "https://t.me/kira_kiriru",
+      "boosty": "https://boosty.to/kallash/donate",
+      "name": "Кирилл Каллаш",
+      "description": "Актёр озвучки Дилюка и Флинса"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/26.jpg",
+      "link": "https://t.me/DarnichDUB",
+      "boosty": "https://boosty.to/darniqt",
+      "name": "DARNI",
+      "description": "Актёр озвучки Странника"
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Simba.jpg",
+      "link": "https://t.me/Iuselinuxarchbtw",
+      "boosty": "https://boosty.to/nextlife_creepdev",
+      "name": "Симба",
+      "description": "Моральная поддержка на протяжении всей разработки лаунчера."
+    },
+    {
+      "avatar": "https://raw.githubusercontent.com/CreepaDev/Universal-VA/main/HYPER%20COOL%20AVATARS%20EVER/Seryi.jpg",
+      "link": "https://t.me/Miles_Tristitilae",
+      "boosty": "",
+      "name": "Серый",
+      "description": "Поддержка проекта"
+    }
+  ]
+};
+loadTeam();
+
+// The header follows the current section without opening modal windows.
+const nav=document.querySelector('nav');
+const navLinks=[...nav.querySelectorAll('a[href^="#"]')];
+const sectionLinks=navLinks.map(link=>({link,section:document.querySelector(link.hash)})).filter(item=>item.section);
+const header=document.querySelector('.site-header');
+let queued=false;
+function syncNavigation(){
+ queued=false;const line=header.getBoundingClientRect().bottom+45;let active=null;
+ for(const item of sectionLinks){if(item.section.getBoundingClientRect().top<=line)active=item.link}
+ if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4)active=sectionLinks.at(-1)?.link;
+ for(const link of navLinks){if(link===active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current')}
+}
+function queueNavigation(){if(!queued){queued=true;requestAnimationFrame(syncNavigation)}}
+window.addEventListener('scroll',queueNavigation,{passive:true});
+window.addEventListener('resize',queueNavigation,{passive:true});
+syncNavigation();
 
 // Два слоя облаков с разной скоростью ветра.
 const hero = document.querySelector('.hero');
@@ -258,17 +369,17 @@ new ResizeObserver(positionClouds).observe(hero);
 positionClouds();
 
 
-const reveal=new IntersectionObserver(entries=>{
- for(const item of entries){
-  if(!item.isIntersecting)continue;
-  reveal.unobserve(item.target);
-  if(!reducedMotion.matches)item.target.animate(
-   [{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],
-   {duration:500,delay:Number(item.target.dataset.delay||0),easing:'cubic-bezier(.23,1,.32,1)',fill:'backwards'}
-  );
- }
-});
-document.querySelectorAll('#install h2, #install li, footer').forEach((el,i)=>{
- el.dataset.delay=el.tagName==='LI'?(i-1)*60:0;
- reveal.observe(el);
-});
+// Gentle section entrances, preserving the existing independent sky animation.
+if('IntersectionObserver' in window && !reducedMotion.matches){
+ const reveal=new IntersectionObserver(entries=>{
+  for(const item of entries){
+   if(!item.isIntersecting)continue;
+   reveal.unobserve(item.target);
+   if(!reducedMotion.matches)item.target.animate(
+    [{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],
+    {duration:420,easing:'cubic-bezier(.23,1,.32,1)',fill:'backwards'}
+   );
+  }
+ },{threshold:.12});
+ document.querySelectorAll('.about-grid,.steps,.section-heading,.support-grid,.social-grid').forEach(el=>reveal.observe(el));
+}
