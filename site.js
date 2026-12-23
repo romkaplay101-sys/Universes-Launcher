@@ -25,7 +25,7 @@ function filterActors(){
  const query=normalizeName(search.value);let count=0;
  for(const row of list.children){row.hidden=!row.dataset.match.includes(query);if(!row.hidden)count++}
  noCast.hidden=!loadedCount||count>0;
- status.textContent=query?('Найдено: '+count+' из '+loadedCount+' · '+sourceLabel):('Участников: '+loadedCount+' · '+sourceLabel);
+ status.textContent=(query?('Найдено: '+count+' из '+loadedCount):('Участников: '+loadedCount))+(sourceLabel?' · '+sourceLabel:'');
 }
 function displayTeam(data,label){
  const roster=validTeam(data),fragment=document.createDocumentFragment();
@@ -68,11 +68,11 @@ async function loadTeam(){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();validTeam(data);
   try{localStorage.setItem(TEAM_CACHE_KEY,JSON.stringify(data))}catch{}
-  displayTeam(data,'актуальный список с GitHub');
+  displayTeam(data,'');
  }catch(error){
   let cached;
   try{cached=JSON.parse(localStorage.getItem(TEAM_CACHE_KEY)||'null');validTeam(cached)}catch{cached=null}
-  displayTeam(cached||teamSnapshot,'GitHub недоступен, показана сохранённая версия');
+  displayTeam(cached||teamSnapshot,'Показан сохранённый список');
  }finally{clearTimeout(timeout)}
 }
 // The embedded snapshot is the exact official team.json at deployment, not a
