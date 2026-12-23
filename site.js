@@ -180,12 +180,20 @@ for (const button of navigation.querySelectorAll('button')){
  };
  function dismiss(){
   if(!panel.open||panel.classList.contains('closing'))return;
-  if(reducedMotion.matches){panel.close();return}
   panel.classList.add('closing');
-  Promise.allSettled(panel.getAnimations().map(anim=>anim.finished)).then(()=>{
-   panel.close();
+  // CSS keyframes work even without @starting-style / Web Animations API.
+  let timer;
+  function finish(){
+   clearTimeout(timer);
+   panel.removeEventListener('animationend',onEnd);
    panel.classList.remove('closing');
-  });
+   if(panel.open)panel.close();
+  }
+  function onEnd(event){
+   if(event.target===panel && (event.animationName==='glass-close'||event.animationName==='glass-fade-out'))finish();
+  }
+  panel.addEventListener('animationend',onEnd);
+  timer=setTimeout(finish,420);
  }
  panel.oncancel=e=>{e.preventDefault();dismiss()};
  const closeButton=document.createElement('button');
