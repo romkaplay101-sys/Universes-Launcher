@@ -59,15 +59,13 @@
    path:'M1194 182 C1168 205 1149 247 1139 286 C1131 321 1143 349 1161 367 Q1176 386 1193 398 C1180 378 1174 353 1173 327 C1172 293 1182 261 1196 231 Q1211 202 1218 180 Q1206 176 1194 182 Z'},
   {box:[1198,164,92,155],anchor:1217,spread:70,amplitude:2.5,phase:1.6,
    path:'M1219 178 C1208 199 1209 222 1218 248 Q1230 278 1256 300 Q1244 277 1241 249 C1238 214 1235 193 1219 178 Z'},
-  {box:[1047,397,143,109],anchor:1173,spread:110,amplitude:2.7,phase:2.2,
-   path:'M1159 405 Q1129 413 1104 426 C1085 437 1072 455 1073 477 Q1078 464 1095 448 C1113 432 1140 423 1166 410 Z'},
+  
   {box:[1367,279,111,160],anchor:1401,spread:82,amplitude:3.5,phase:1.1,
    path:'M1407 293 Q1437 304 1453 332 C1465 352 1464 373 1448 394 Q1424 420 1392 424 C1417 401 1424 373 1423 351 Q1427 323 1407 293 Z'},
   {box:[1496,310,122,143],anchor:1503,spread:108,amplitude:3.0,phase:2.7,
    path:'M1512 325 C1546 339 1581 358 1597 384 C1609 403 1611 419 1594 434 C1600 415 1590 394 1576 376 Q1558 351 1512 325 Z'},
   // Free ends of the ribbons, scarf and dress. Their borders stay anchored.
-  {box:[1595,50,77,112],anchor:1597,spread:70,amplitude:3.6,phase:.7,
-   path:'M1630 82 Q1651 68 1672 61 L1672 98 Q1646 110 1623 128 L1612 137 Q1618 102 1630 82 Z'},
+  
   {box:[1510,424,162,165],anchor:1518,spread:143,amplitude:4.3,phase:1.4,
    path:'M1519 548 C1541 562 1568 572 1594 548 Q1621 522 1646 474 L1672 442 L1672 481 Q1650 500 1629 529 Q1599 567 1572 574 Q1548 579 1519 548 Z'},
   {box:[1440,582,232,193],anchor:1462,spread:205,amplitude:4.6,phase:1.9,
@@ -82,32 +80,114 @@
  function maskedRegion({box,anchor,spread,amplitude,phase,path}){
   const [x,y,w,h]=box;
   function surface(){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
-  const hard=surface(), edge=hard.getContext('2d');
-  edge.translate(-x,-y);edge.fillStyle='#fff';edge.fill(new Path2D(path));
-  const soft=surface(), feather=soft.getContext('2d');
-  // Blur inwards only: intersect the soft alpha with the original contour.
-  feather.filter='blur(3px)';feather.drawImage(hard,0,0);feather.filter='none';
-  feather.globalCompositeOperation='destination-in';feather.drawImage(hard,0,0);
-  feather.globalCompositeOperation='source-over';
-  const source=surface(), src=source.getContext('2d');
-  src.drawImage(art,x,y,w,h,0,0,w,h);
-  src.globalCompositeOperation='destination-in';src.drawImage(hard,0,0);
-  src.globalCompositeOperation='source-over';
-  const layer=surface(), g=layer.getContext('2d');
+  const mask=surface(), m=mask.getContext('2d',{willReadFrequently:true});
+  m.translate(-x,-y);m.fillStyle='#fff';m.fill(new Path2D(path));
+  const alpha=m.getImageData(0,0,w,h).data;
+  const layer=surface(), g=layer.getContext('2d',{willReadFrequently:true});
+  g.drawImage(art,x,y,w,h,0,0,w,h);
+  const original=g.getImageData(0,0,w,h).data;
+  const displaced=g.createImageData(w,h),dest=displaced.data;
+  // Distance from the traced silhouette. Restrict every sample to the
+  // selected material and taper deformation towards its stationary edge.
+  const length=w*h,dist=new Float32Array(length);
+  for(let i=0;i<length;i++)dist[i]=alpha[i*4+3]>248&&i>=w&&i<length-w&&i%w>0&&i%w<w-1?1e4:0;
+  for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
+   const k=j*w+i;dist[k]=Math.min(dist[k],dist[k-1]+1,dist[k-w]+1,dist[k-w-1]+1.414,dist[k-w+1]+1.414);
+  }
+  for(let j=h-2;j>0;j--)for(let i=w-2;i>0;i--){
+   const k=j*w+i;dist[k]=Math.min(dist[k],dist[k+1]+1,dist[k+w]+1,dist[k+w+1]+1.414,dist[k+w-1]+1.414);
+  }
+  const horizontal=y<400,active=[];
+  for(let k=0;k<length;k++){
+   const room=dist[k];if(room<2.1)continue;
+   const px=k%w,py=Math.floor(k/w);
+   const d=horizontal?clamp((py-3)/(h*.86)):clamp(Math.abs((x+px-anchor)/spread));
+   const range=Math.min(amplitude*3.8*smooth(d),room*.82);
+   if(range<.3)continue;
+   active.push({k,range,angle:phase-d*2.7,d,alpha:255*smooth((room-1)/5)});
+  }
   return t=>{
-   g.clearRect(0,0,w,h);
-   for(let i=0;i<w;i+=3){
-    const width=Math.min(3,w-i);
-    const d=(x+i+width/2-anchor)/spread;
-    const wave=.74*sin(t*1.72+phase-d*2.7)+.26*sin(t*2.78+phase-d*3.1);
-    const dy=amplitude*smooth(Math.abs(d))*wave;
-    // Shift only pixels from this clipped source, never a rectangular sky crop.
-    g.drawImage(source,i,0,width,h,i,dy,width,h);
+   const time=t*1.72,time2=t*2.78;
+   for(const a of active){
+    const shift=a.range*(.75*sin(time+a.angle)+.25*sin(time2+phase-a.d*3.1));
+    const j=Math.floor(shift),f=shift-j,step=horizontal?1:w;
+    const i0=(a.k+j*step)*4,i1=i0+step*4,q=a.k*4;
+    for(let c=0;c<3;c++)dest[q+c]=original[i0+c]*(1-f)+original[i1+c]*f;
+    dest[q+3]=a.alpha;
    }
-   g.globalCompositeOperation='destination-in';g.drawImage(soft,0,0);
-   g.globalCompositeOperation='source-over';out.drawImage(layer,x,y);
+   g.putImageData(displaced,0,0);out.drawImage(layer,x,y);
   };
  }
+ // Free ends have a separate transparent cutout and fixed clean plate.
+ // Only the original silhouette is removed; all existing sky pixels remain stationary.
+ const freeEnds=[
+  {box:[1015,396,145,133],axis:'x',anchor:412,spread:87,amplitude:13,phase:.7,
+   path:'M1121 409 C1095 412 1060 429 1052 447 C1045 463 1051 483 1063 487 C1053 473 1054 455 1073 442 L1083 435 C1071 451 1067 469 1070 486 C1072 501 1079 511 1089 518 C1078 503 1080 488 1088 475 L1094 465 C1097 480 1107 491 1123 493 Q1140 493 1146 473 Q1138 489 1123 485 C1104 479 1098 455 1103 437 Q1110 420 1125 411 Z'},
+  {box:[1220,602,100,145],axis:'x',anchor:639,spread:87,amplitude:12,phase:2.4,
+   path:'M1236 619 C1253 627 1277 641 1288 656 C1296 673 1297 703 1293 725 Q1278 713 1265 697 C1250 675 1248 650 1236 619 Z'},
+  {box:[1490,20,182,244],axis:'y',anchor:1504,spread:168,amplitude:18,phase:1.9,
+   path:'M1500 246 C1525 230 1545 210 1559 187 C1568 177 1570 170 1565 163 C1540 146 1552 130 1570 111 C1588 88 1599 76 1617 71 C1637 65 1657 57 1672 51 L1672 110 C1640 109 1605 132 1583 153 C1574 173 1580 188 1580 198 C1580 222 1559 231 1534 238 L1500 250 Z'}
+ ];
+ function floatingRegion({box,axis,anchor,spread,amplitude,phase,path}){
+  const [x,y,w,h]=box;
+  function surface(){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+  const original=surface(), orig=original.getContext('2d',{willReadFrequently:true});
+  orig.drawImage(art,x,y,w,h,0,0,w,h);
+  const pixels=orig.getImageData(0,0,w,h).data;
+  const mask=surface(), m=mask.getContext('2d',{willReadFrequently:true});
+  m.translate(-x,-y);m.fillStyle='#fff';m.fill(new Path2D(path));
+  const alpha=m.getImageData(0,0,w,h).data;
+  const plate=surface(), p=plate.getContext('2d'), clean=p.createImageData(w,h);
+  const layer=surface(), l=layer.getContext('2d'), part=l.createImageData(w,h);
+  const isMask=(px,py)=>px>=0&&px<w&&py>=0&&py<h&&alpha[(py*w+px)*4+3]>16;
+  function sample(px,py,dx,dy){
+   let n=0;
+   while(isMask(px,py)&&n<Math.max(w,h)){px+=dx;py+=dy;n++}
+   if(px<0||px>=w||py<0||py>=h)return null;
+   // Skip the original antialiased edge before sampling the fixed scenery.
+   const ax=px+dx*4,ay=py+dy*4;
+   if(ax>=0&&ax<w&&ay>=0&&ay<h&&!isMask(ax,ay)){px=ax;py=ay;n+=4}
+   return {i:(py*w+px)*4,d:Math.max(1,n)};
+  }
+  for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+   const i=(py*w+px)*4,a=alpha[i+3]/255;
+   if(a===0)continue;
+   const samples=[sample(px,py,-1,0),sample(px,py,1,0),sample(px,py,0,-1),sample(px,py,0,1)].filter(Boolean);
+   const weights=samples.map(s=>1/(s.d*s.d+2)),total=weights.reduce((sum,v)=>sum+v,0)||1;
+   for(let c=0;c<3;c++){
+    const bg=samples.reduce((sum,s,j)=>sum+pixels[s.i+c]*weights[j],0)/total;
+    clean.data[i+c]=bg;
+    part.data[i+c]=clamp((pixels[i+c]-bg*(1-a))/Math.max(.05,a)/255)*255;
+   }
+   clean.data[i+3]=255;part.data[i+3]=alpha[i+3];
+  }
+  p.putImageData(clean,0,0);
+  const displaced=l.createImageData(w,h),dest=displaced.data,src=part.data;
+  const horizontal=axis==='x',length=horizontal?h:w,cross=horizontal?w:h;
+  // Inverse-sample the cutout with premultiplied alpha, rather than drawing
+  // individual stripes. This keeps the moving contours smooth at any offset.
+  return t=>{
+   dest.fill(0);
+   for(let i=0;i<length;i++){
+    const pos=(horizontal?y:x)+i+.5,d=clamp((pos-anchor)/spread);
+    const wave=.77*sin(t*1.95+phase-d*1.6)+.23*sin(t*3.1+phase-d*2.9);
+    const shift=amplitude*smooth(d)*wave;
+    for(let j=0;j<cross;j++){
+     const v=j-shift,k=Math.floor(v),f=v-k;
+     const a0=k>=0&&k<cross?(horizontal?i*w+k:k*w+i)*4:-1;
+     const a1=k+1>=0&&k+1<cross?(horizontal?i*w+k+1:(k+1)*w+i)*4:-1;
+     const w0=a0<0?0:src[a0+3]*(1-f),w1=a1<0?0:src[a1+3]*f,sum=w0+w1;
+     if(sum<.1)continue;
+     const q=(horizontal?i*w+j:j*w+i)*4;
+     dest[q+3]=sum;
+     for(let c=0;c<3;c++)dest[q+c]=((a0<0?0:src[a0+c]*w0)+(a1<0?0:src[a1+c]*w1))/sum;
+    }
+   }
+   l.putImageData(displaced,0,0);
+   out.drawImage(plate,x,y);out.drawImage(layer,x,y);
+  };
+ }
+ const floating=freeEnds.map(floatingRegion);
  const parts=motionAreas.map(maskedRegion);
  const cycle=[1.6,5.9,10.8,11.19,16.3,21.5,25.1];
  function render(t){
@@ -117,6 +197,7 @@
   blink(1-smooth((dt-.028)/.104));
   out.drawImage(frame,800,0);
   for(const draw of parts)draw(t);
+  for(const draw of floating)draw(t);
  }
  render(0);
  hero.prepend(canvas);
