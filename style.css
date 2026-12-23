@@ -27,7 +27,7 @@ nav a[aria-current="location"]{box-shadow:inset 0 1px 1px #fff3}
 .scene-layer{position:absolute;inset:-28px;width:calc(100% + 56px);height:calc(100% + 56px);object-fit:cover;object-position:50% 50%;opacity:0;transform:translate3d(0,0,0);will-change:transform;pointer-events:none;user-select:none;transition:opacity .2s ease}
 .hero-scene.is-ready .scene-layer{opacity:1}
 .scene-background{z-index:0}
-.scene-character{z-index:1}
+.scene-character{z-index:1;margin-top:30px}
 .hero::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:var(--hero-shade)}
 .intro{width:min(100%,560px);position:relative;padding:28px 15px 25px;z-index:1;animation:hero-enter .7s var(--ease) both}
 .project-lockup{display:inline-flex;align-items:center;justify-content:center;gap:20px;text-align:left;margin-bottom:20px}
@@ -119,6 +119,7 @@ nav a[aria-current="location"]{box-shadow:inset 0 1px 1px #fff3}
  .hero{--hero-shade:linear-gradient(0deg,#08152b 0%,#08152bf2 16%,#08152b9e 39%,#04153722 67%,#04133155 100%);min-height:max(720px,100svh);justify-content:center;align-items:flex-end;padding:105px 16px 76px}
  .hero-scene{background-position:72% 45%}
  .scene-layer{object-position:72% 45%;inset:0;width:100%;height:100%}
+ .scene-character{margin-top:18px}
  .intro{padding:15px 0 0}
  .project-lockup{gap:13px;margin-bottom:14px}
  .project-lockup img{width:68px;height:68px;border-radius:17px}
